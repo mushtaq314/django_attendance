@@ -1,0 +1,9 @@
+https://django-attendance-yvf3.onrender.com/
+
+
+https://dashboard.render.com/web/srv-d4iv9mgbdp1s73c2ac0g/deploys/dep-d4iv9mobdp1s73c2ac60
+
+
+
+pass: xdbs@2025!
+
