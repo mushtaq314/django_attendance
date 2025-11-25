@@ -46,6 +46,25 @@ def api_action(request):
         except Employee.DoesNotExist:
             return JsonResponse({'ok': False, 'error': 'employee not found'})
 
+        # Get most recent attendance log to check last action
+        last_log = AttendanceLog.objects.filter(employee=emp).order_by('-ts').first()
+        last_action = last_log.action if last_log else None
+
+        # Define allowed action transitions to prevent repeated clicks on same action
+        valid_transitions = {
+            None: ['login', 'break_start'],
+            'logout': ['login', 'break_start'],
+            'login': ['logout', 'break_start'],
+            'break_end': ['logout', 'break_start'],
+            'break_start': ['break_end', 'logout'],
+            # For completeness: break_start -> break_end or logout; break_end -> logout or break_start
+        }
+
+        allowed_actions = valid_transitions.get(last_action, ['login', 'break_start', 'logout', 'break_end'])
+
+        if action not in allowed_actions:
+            return JsonResponse({'ok': False, 'error': f'Action "{action}" not allowed after "{last_action}".'})
+
         # ✅ Save attendance log
         AttendanceLog.objects.create(
             employee=emp,
@@ -61,10 +80,15 @@ def api_action(request):
         emp.is_online = True
         emp.save(update_fields=['last_lat', 'last_lng', 'last_location_ts', 'is_online'])
 
+        # If logout, clear session
+        if action == 'logout':
+            request.session.pop(SESSION_EMP_KEY, None)
+
         return JsonResponse({
             'ok': True,
             'action': action,
-            'ts': timezone.now().isoformat()
+            'ts': timezone.now().isoformat(),
+            'disable_all': action == 'logout'
         })
 
     return JsonResponse({'ok': False, 'error': 'invalid request'})
